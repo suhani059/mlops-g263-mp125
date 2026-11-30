@@ -1,4 +1,6 @@
-"""JSON logging: one JSON object per line, written to the screen (stdout)."""
+
+"""JSON logging: one JSON object per line, written to stdout."""
+
 import json
 import logging
 import sys
@@ -6,28 +8,37 @@ from datetime import datetime, timezone
 
 
 class JsonFormatter(logging.Formatter):
-    """Turn a log record into one JSON line. Extra fields passed with
-    logger.info(..., extra={"fields": {...}}) are merged into the object."""
+    """Convert log records into JSON lines."""
 
     def format(self, record):
-        out = {
-            "time": datetime.fromtimestamp(record.created, tz=timezone.utc).isoformat(),
+        output = {
+            "time": datetime.fromtimestamp(
+                record.created, tz=timezone.utc
+            ).isoformat(),
             "level": record.levelname,
             "logger": record.name,
             "message": record.getMessage(),
         }
-        out.update(getattr(record, "fields", {}))
+
+        extra_fields = getattr(record, "fields", {})
+        output.update(extra_fields)
+
         if record.exc_info:
-            out["exception"] = self.formatException(record.exc_info)
-        return json.dumps(out)
+            output["exception"] = self.formatException(record.exc_info)
+
+        return json.dumps(output, ensure_ascii=False, default=str)
 
 
 def get_logger(name="mp125-api"):
+    """Create and configure a JSON logger."""
     logger = logging.getLogger(name)
-    if not logger.handlers:                        # do not add a handler twice
+
+    if not logger.handlers:
         handler = logging.StreamHandler(sys.stdout)
         handler.setFormatter(JsonFormatter())
+
         logger.addHandler(handler)
         logger.setLevel(logging.INFO)
         logger.propagate = False
+
     return logger
